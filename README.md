@@ -11,7 +11,8 @@
 
 ## 如何查看
 
-- HTML：下载或克隆本仓库后，用浏览器直接打开。页面无外部依赖，断网可看；支持「演示模式」（`←` `→` 切换，`Esc` 退出）。
+- HTML 在线版：<https://xxilong.github.io/best-practices-for-ai/multi-agent-practices.html>（GitHub Pages，直接以网页形式打开）。
+- HTML 本地版：下载或克隆本仓库后，用浏览器直接打开。页面无外部依赖，断网可看；支持「演示模式」（`←` `→` 切换，`Esc` 退出）。
 - Markdown：在 Gitee 页面直接阅读，或用任意 Markdown 查看器打开。
 
 ## 仓库结构
