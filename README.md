@@ -10,6 +10,8 @@
 
 ### 多 Agent 协作（第一篇）
 
+`multi-agent-practices-v2.html` 是基于 Cursor 做的整理，其它 agent 工具的用法可能略有差别。
+
 这篇文档梳理了多 Agent、多项目、跨仓库协作时的四种机制：
 
 - **Skill**：一本说明书，教当前 agent 怎么做事
