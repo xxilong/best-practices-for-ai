@@ -7,6 +7,7 @@
 | 文件 | 主题 | 说明 |
 | --- | --- | --- |
 | [multi-agent-practices-v2.html](multi-agent-practices-v2.html) | 多 Agent 协作最佳实践 · 图解版 | 第一篇记录，单文件，可离线打开 |
+| [task-prompt-best-practices.md](task-prompt-best-practices.md) | 任务提示词最佳实践 | Markdown 文档，提示词要素、推荐工作流与检查清单 |
 
 ### 多 Agent 协作（第一篇）
 
@@ -30,17 +31,16 @@
 ## 如何查看
 
 1. 下载或克隆本仓库。
-2. 用浏览器直接打开 `multi-agent-practices-v2.html`。
-3. 顶部导航可以跳转到各个章节，点击「演示模式」可以一屏一节地放映（`←` `→` 切换，`Esc` 退出）。
-
-页面没有外部依赖，断网也能查看。
+2. 图解页：用浏览器直接打开 `multi-agent-practices-v2.html`。顶部导航可以跳转到各个章节，点击「演示模式」可以一屏一节地放映（`←` `→` 切换，`Esc` 退出）。页面没有外部依赖，断网也能查看。
+3. Markdown 文档：直接在 Gitee 页面阅读，或用任意 Markdown 查看器打开。
 
 ## 仓库结构
 
 ```
 best-practices-for-ai/
-├── README.md                      # 仓库介绍（本文件）
-└── multi-agent-practices-v2.html  # 多 Agent 协作最佳实践 · 图解版
+├── README.md                       # 仓库介绍（本文件）
+├── multi-agent-practices-v2.html   # 多 Agent 协作最佳实践 · 图解版
+└── task-prompt-best-practices.md   # 任务提示词最佳实践
 ```
 
 后续新增的记录会按主题放在仓库根目录或单独的子目录中，并在上面的「当前内容」表格里补充索引。
