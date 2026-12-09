@@ -60,6 +60,22 @@ main {
   background: #fdeeec; color: #8a2f28; border: 1px solid #f0c4bf;
   border-radius: var(--radius); padding: 14px 16px;
 }
+.picker {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 22px 24px;
+}
+.picker h2 { margin: 0 0 8px; font-size: 20px; }
+.picker p { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+.picker ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.picker a {
+  display: block; padding: 12px 14px; border: 1px solid var(--line);
+  border-radius: 10px; color: var(--ink); text-decoration: none; font-weight: 700;
+}
+.picker a:hover { border-color: var(--accent); color: var(--accent); }
+.picker a span { display: block; font-weight: 400; color: var(--faint); font-size: 13px; margin-top: 2px; }
 #content {
   background: var(--card);
   border: 1px solid var(--line);
@@ -124,6 +140,7 @@ main {
   </div>
   <main>
     <div id="status">正在加载…</div>
+    <div id="picker" class="picker" hidden></div>
     <article id="content" hidden></article>
   </main>
   <script src="assets/marked.min.js"></script>
@@ -135,50 +152,99 @@ main {
     "README.md": "仓库说明"
   };
 
-  var params = new URLSearchParams(location.search);
-  var doc = params.get("doc") || "";
   var statusEl = document.getElementById("status");
+  var pickerEl = document.getElementById("picker");
   var contentEl = document.getElementById("content");
   var titleEl = document.getElementById("doc-title");
   var srcEl = document.getElementById("doc-src");
 
   function fail(msg) {
+    statusEl.hidden = false;
     statusEl.className = "error";
     statusEl.textContent = msg;
+    pickerEl.hidden = true;
+    contentEl.hidden = true;
   }
 
-  if (!ALLOWED[doc]) {
-    fail("未指定有效文档。请从目录页进入，或使用 ?doc=wsl-dev-best-practices.md");
-    return;
+  // Prefer hash (#file.md): survives serve/cleanUrls redirects that may drop ?query.
+  // Still accept ?doc= for compatibility.
+  function resolveDoc() {
+    var hash = (location.hash || "").replace(/^#/, "");
+    if (hash.indexOf("doc=") === 0) hash = hash.slice(4);
+    hash = decodeURIComponent(hash);
+    if (ALLOWED[hash]) return hash;
+
+    var params = new URLSearchParams(location.search);
+    var q = params.get("doc") || "";
+    if (ALLOWED[q]) return q;
+    return "";
   }
 
-  titleEl.textContent = ALLOWED[doc];
-  srcEl.textContent = doc;
-  document.title = ALLOWED[doc] + " · 预览";
-
-  if (typeof marked === "undefined") {
-    fail("Markdown 渲染库加载失败。请确认 assets/marked.min.js 存在。");
-    return;
+  function showPicker() {
+    statusEl.hidden = true;
+    contentEl.hidden = true;
+    titleEl.textContent = "选择文档";
+    srcEl.textContent = "";
+    document.title = "文档预览";
+    var items = Object.keys(ALLOWED).map(function (name) {
+      return '<li><a href="#' + encodeURIComponent(name) + '">' + ALLOWED[name] +
+        '<span>' + name + "</span></a></li>";
+    }).join("");
+    pickerEl.innerHTML = "<h2>选择要预览的文档</h2>" +
+      "<p>未带文档参数时显示此列表。也可从<a href=\"index.html\">目录页</a>进入。</p><ul>" +
+      items + "</ul>";
+    pickerEl.hidden = false;
   }
 
-  marked.setOptions({ gfm: true, breaks: false });
+  function loadDoc(doc) {
+    if (!ALLOWED[doc]) {
+      showPicker();
+      return;
+    }
 
-  fetch(doc, { cache: "no-cache" })
-    .then(function (res) {
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return res.text();
-    })
-    .then(function (md) {
-      contentEl.innerHTML = marked.parse(md);
-      contentEl.hidden = false;
-      statusEl.hidden = true;
-    })
-    .catch(function (err) {
-      var fileHint = location.protocol === "file:"
-        ? "当前是 file:// 打开，浏览器通常禁止读取同目录 Markdown。请用 GitHub Pages 访问，或在本目录启动静态服务后再打开（例如：npx --yes serve .）。"
-        : "请检查文件是否存在，以及网络/路径是否正常。";
-      fail("无法加载 " + doc + "。" + fileHint + "（" + (err && err.message ? err.message : err) + "）");
-    });
+    pickerEl.hidden = true;
+    contentEl.hidden = true;
+    statusEl.hidden = false;
+    statusEl.className = "";
+    statusEl.textContent = "正在加载…";
+
+    titleEl.textContent = ALLOWED[doc];
+    srcEl.textContent = doc;
+    document.title = ALLOWED[doc] + " · 预览";
+
+    if (typeof marked === "undefined") {
+      fail("Markdown 渲染库加载失败。请确认 assets/marked.min.js 存在。");
+      return;
+    }
+
+    marked.setOptions({ gfm: true, breaks: false });
+
+    fetch(doc, { cache: "no-cache" })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.text();
+      })
+      .then(function (md) {
+        contentEl.innerHTML = marked.parse(md);
+        contentEl.hidden = false;
+        statusEl.hidden = true;
+      })
+      .catch(function (err) {
+        var fileHint = location.protocol === "file:"
+          ? "当前是 file:// 打开，浏览器通常禁止读取同目录 Markdown。请用 GitHub Pages 访问，或在本目录启动静态服务后再打开（例如：npx --yes serve .）。"
+          : "请检查文件是否存在，以及网络/路径是否正常。";
+        fail("无法加载 " + doc + "。" + fileHint + "（" + (err && err.message ? err.message : err) + "）");
+      });
+  }
+
+  function syncFromLocation() {
+    var doc = resolveDoc();
+    if (!doc) showPicker();
+    else loadDoc(doc);
+  }
+
+  window.addEventListener("hashchange", syncFromLocation);
+  syncFromLocation();
 })();
   </script>
 </body>
