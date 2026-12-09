@@ -8,20 +8,24 @@
 | --- | --- | --- | --- |
 | [multi-agent-practices.html](multi-agent-practices.html) | 多 Agent 协作 | 单文件 HTML，可离线打开 | Skill、子 Agent、Workflow、Project 四种机制怎么选、怎么配合，附典型场景与速查表（基于 Cursor） |
 | [task-prompt-best-practices.md](task-prompt-best-practices.md) | 任务提示词 | Markdown | 提示词五要素、写法对比、用 agent 补全与纠错、检查清单 |
+| [wsl-dev-best-practices.md](wsl-dev-best-practices.md) | WSL 开发 | Markdown | WSL 打开方式、Cursor IDE / Agents Window 协作、Docker / SSH，以及 WSL 下 Dev Containers 推荐路径 |
 
 ## 如何查看
 
-- HTML 在线版：<https://xxilong.github.io/best-practices-for-ai/multi-agent-practices.html>（GitHub Pages，直接以网页形式打开）。
+- 文档目录：<https://xxilong.github.io/best-practices-for-ai/>（GitHub Pages 的 `index.html`）。
+- HTML 在线版：<https://xxilong.github.io/best-practices-for-ai/multi-agent-practices.html>（可直接以网页形式打开）。
 - HTML 本地版：下载或克隆本仓库后，用浏览器直接打开。页面无外部依赖，断网可看；支持「演示模式」（`←` `→` 切换，`Esc` 退出）。
-- Markdown：在 Gitee 页面直接阅读，或用任意 Markdown 查看器打开。
+- Markdown：在 GitHub / Gitee 页面直接阅读，或用任意 Markdown 查看器打开。
 
 ## 仓库结构
 
 ```
 best-practices-for-ai/
 ├── README.md                       # 仓库介绍（本文件）
+├── index.html                      # 文档目录（GitHub Pages 入口）
 ├── multi-agent-practices.html      # 多 Agent 协作
-└── task-prompt-best-practices.md   # 任务提示词
+├── task-prompt-best-practices.md   # 任务提示词
+└── wsl-dev-best-practices.md       # WSL 开发（含 Dev Containers）
 ```
 
-后续新增的记录按主题放在仓库根目录或单独的子目录中，并在「当前内容」表格里补充索引。
+后续新增的记录按主题放在仓库根目录或单独的子目录中，并在「当前内容」表格与 `index.html` 里补充索引。
