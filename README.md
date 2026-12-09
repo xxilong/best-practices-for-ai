@@ -15,7 +15,8 @@
 - 文档目录：<https://xxilong.github.io/best-practices-for-ai/>（GitHub Pages 的 `index.html`）。
 - HTML 在线版：<https://xxilong.github.io/best-practices-for-ai/multi-agent-practices.html>（可直接以网页形式打开）。
 - HTML 本地版：下载或克隆本仓库后，用浏览器直接打开。页面无外部依赖，断网可看；支持「演示模式」（`←` `→` 切换，`Esc` 退出）。
-- Markdown：在 GitHub / Gitee 页面直接阅读，或用任意 Markdown 查看器打开。
+- Markdown 预览：目录页会进入 `preview.html#文件名.md` 渲染阅读（用 hash 传参，避免 `serve` 去掉 `.html` 时丢掉查询串）；源文件仍是 `.md`。也可在 GitHub / Gitee 页面直接阅读。
+- 本地预览 Markdown：不要用 `file://` 直接双击（浏览器会拦本地 fetch）。在仓库根目录启动静态服务后再打开，例如 `npx --yes serve .`，再从目录页点进预览。
 
 ## 仓库结构
 
@@ -23,6 +24,8 @@
 best-practices-for-ai/
 ├── README.md                       # 仓库介绍（本文件）
 ├── index.html                      # 文档目录（GitHub Pages 入口）
+├── preview.html                    # Markdown 预览页
+├── assets/marked.min.js            # 预览用 Markdown 渲染库
 ├── multi-agent-practices.html      # 多 Agent 协作
 ├── task-prompt-best-practices.md   # 任务提示词
 └── wsl-dev-best-practices.md       # WSL 开发（含 Dev Containers）
