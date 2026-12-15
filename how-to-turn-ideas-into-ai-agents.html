@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>如何将想法转化为 AI Agent · Anthropic 工程师的实践方法</title>
+<style>
+  :root{
+    --paper:#FAF9F5;
+    --paper-2:#F0EEE6;
+    --ink:#1A1A18;
+    --ink-2:#3D3D38;
+    --muted:#6B6B63;
+    --line:#DEDBD0;
+    --accent:#C15F3C;
+    --accent-soft:#F4E6DF;
+    --sage:#E8EDE7;
+    --serif:"Tiempos Text","Source Serif 4",Georgia,"Songti SC","Noto Serif SC",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);
+    font-family:var(--sans);font-size:17px;line-height:1.85;
+    -webkit-font-smoothing:antialiased;
+    letter-spacing:.01em;
+  }
+  ::selection{background:var(--accent);color:#fff}
+
+  /* 顶部阅读进度 */
+  #bar{position:fixed;top:0;left:0;height:3px;width:0;background:var(--accent);z-index:99;transition:width .1s linear}
+
+  /* 头图区 */
+  header.masthead{
+    max-width:1120px;margin:0 auto;padding:56px 32px 28px;
+  }
+  .crumbs{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12.5px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+  .crumbs .tag{background:var(--accent-soft);color:#9A4425;padding:3px 9px;border-radius:999px;font-weight:600;text-transform:none;letter-spacing:.02em}
+  .crumbs .dot{opacity:.4}
+  h1.title{
+    font-family:var(--serif);font-weight:500;font-size:clamp(30px,4.6vw,52px);
+    line-height:1.22;letter-spacing:-.01em;margin:22px 0 14px;
+  }
+  .subtitle{font-family:var(--serif);font-size:clamp(17px,2vw,21px);color:var(--ink-2);font-weight:400;margin:0 0 26px;line-height:1.6}
+  .byline{display:flex;flex-wrap:wrap;gap:18px;align-items:center;font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:18px}
+  .byline b{color:var(--ink);font-weight:600}
+  .byline .sep{width:4px;height:4px;border-radius:50%;background:var(--line)}
+
+  /* 主体栅格 */
+  .shell{max-width:1120px;margin:0 auto;padding:0 32px 120px;display:grid;grid-template-columns:196px minmax(0,700px);gap:64px;align-items:start}
+  @media (max-width:960px){.shell{grid-template-columns:1fr;gap:0}.toc{display:none}}
+
+  /* 目录 */
+  .toc{position:sticky;top:34px;font-size:13.5px;line-height:1.6;padding-top:8px}
+  .toc .label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:14px}
+  .toc a{display:block;color:var(--muted);text-decoration:none;padding:5px 0 5px 12px;border-left:2px solid transparent;transition:.18s}
+  .toc a:hover{color:var(--ink)}
+  .toc a.on{color:var(--accent);border-left-color:var(--accent);font-weight:600}
+  .toc a.sub{padding-left:26px;font-size:12.8px;color:#8A877C}
+  .toc a.sub:hover{color:var(--ink)}
+  .toc a.sub.on{color:var(--accent);border-left-color:rgba(193,95,60,.5)}
+
+  /* 正文排版 */
+  article{min-width:0}
+  article p{margin:0 0 20px}
+  article .lede{font-size:18px;color:var(--ink-2)}
+  article .lede::first-letter{}
+  .rule{height:1px;background:var(--line);margin:52px 0}
+
+  h2.phase{
+    font-family:var(--serif);font-weight:500;font-size:clamp(23px,3vw,31px);line-height:1.35;
+    margin:0 0 8px;letter-spacing:-.005em;
+  }
+  .phase-line{display:flex;align-items:center;gap:14px;margin:64px 0 26px}
+  .phase-line .num{
+    flex:0 0 auto;font-family:var(--serif);font-size:13px;letter-spacing:.1em;
+    color:var(--accent);text-transform:uppercase;font-weight:600;
+    border:1px solid #E2C5B8;background:#fff;border-radius:999px;padding:5px 12px;
+  }
+  .phase-line .ln{flex:1;height:1px;background:var(--line)}
+
+  h3.step{
+    font-family:var(--serif);font-weight:500;font-size:22px;line-height:1.45;
+    margin:44px 0 14px;display:flex;gap:14px;align-items:baseline;
+  }
+  h3.step .no{
+    font-family:var(--serif);font-size:13px;font-weight:700;color:var(--accent);
+    letter-spacing:.08em;flex:0 0 auto;padding-top:2px;
+  }
+  h4{
+    font-family:var(--sans);font-weight:700;font-size:17px;margin:32px 0 12px;letter-spacing:.01em;
+  }
+  h4 .sm{display:block;font-weight:500;font-size:13.5px;color:var(--muted);margin-top:2px;letter-spacing:.02em}
+
+  strong{font-weight:650;color:var(--ink)}
+  a.inline{color:var(--accent);text-decoration:none;border-bottom:1px solid #E7C3B4}
+  a.inline:hover{border-bottom-color:var(--accent)}
+
+  ul.plain{margin:0 0 22px;padding-left:0;list-style:none}
+  ul.plain>li{position:relative;padding-left:20px;margin-bottom:12px}
+  ul.plain>li::before{content:"";position:absolute;left:2px;top:.72em;width:5px;height:5px;border-radius:50%;background:#BFBBB0}
+  ul.num{margin:0 0 24px;padding-left:0;list-style:none;counter-reset:n}
+  ul.num>li{position:relative;padding-left:38px;margin-bottom:14px;counter-increment:n}
+  ul.num>li::before{
+    content:counter(n);position:absolute;left:0;top:.12em;width:24px;height:24px;
+    border-radius:50%;background:var(--paper-2);color:var(--accent);
+    font-family:var(--serif);font-size:12.5px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;
+  }
+
+  /* 检查清单双栏 */
+  .checks{display:grid;grid-template-columns:1fr 1fr;gap:2px 30px;margin:0 0 26px;padding:0;list-style:none}
+  @media (max-width:700px){.checks{grid-template-columns:1fr}}
+  .checks li{padding:13px 0;border-bottom:1px dashed var(--line);font-size:15.5px;line-height:1.65}
+  .checks li b{display:inline;color:var(--ink);font-weight:650}
+  .checks li span{color:var(--muted)}
+
+  /* 引用 / 提示 */
+  blockquote{
+    margin:0 0 30px;padding:22px 26px;background:var(--paper-2);border-radius:4px;
+    font-size:16.5px;line-height:1.8;color:var(--ink-2);
+  }
+  blockquote em{font-style:normal}
+  blockquote .src{display:block;margin-top:12px;font-size:13px;color:var(--muted);letter-spacing:.02em}
+
+  .protip{
+    margin:26px 0 30px;padding:18px 22px 18px 20px;background:#FBF3EE;
+    border-left:3px solid var(--accent);border-radius:0 6px 6px 0;font-size:15.8px;line-height:1.8;
+  }
+  .protip .k{
+    display:inline-block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--accent);font-weight:700;margin-bottom:6px;
+  }
+
+  /* 配图 */
+  figure{margin:34px 0 38px}
+  figure .frame{
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#EFEDE5;
+    box-shadow:0 1px 2px rgba(26,26,24,.04);
+  }
+  figure img{display:block;width:100%;height:auto}
+  figcaption{
+    margin-top:12px;font-size:13.5px;line-height:1.65;color:var(--muted);
+    display:flex;gap:10px;align-items:baseline;
+  }
+  figcaption .fno{flex:0 0 auto;color:var(--accent);font-weight:700;font-family:var(--serif);letter-spacing:.04em}
+
+  /* 结尾区块 */
+  .endnote{background:var(--paper-2);border-radius:10px;padding:28px 30px;margin:36px 0}
+  .endnote h3{font-family:var(--serif);font-weight:500;font-size:20px;margin:0 0 12px}
+  .reslist{margin:0;padding:0;list-style:none;font-size:15.5px}
+  .reslist li{padding:11px 0;border-bottom:1px dashed var(--line);line-height:1.7}
+  .reslist li:last-child{border-bottom:none}
+  .reslist a{color:var(--accent);text-decoration:none}
+  .reslist a:hover{text-decoration:underline}
+  .reslist .d{color:var(--muted)}
+
+  footer.credit{border-top:1px solid var(--line);margin-top:60px;padding-top:24px;font-size:14px;color:var(--muted);line-height:1.8}
+  footer.credit .t{font-family:var(--serif);color:var(--ink);font-size:15px;margin-bottom:8px}
+
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 10px}
+  .aside-note{font-size:14.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px;margin-top:30px}
+
+  @media print{
+    #bar,.toc{display:none}
+    .shell{grid-template-columns:1fr;max-width:none}
+    body{font-size:12pt}
+  }
+</style>
+</head>
+<body>
+<div id="bar"></div>
+
+<header class="masthead">
+  <div class="crumbs">
+    <span class="tag">最佳实践</span>
+    <span class="dot">·</span><span>一线笔记</span>
+    <span class="dot">·</span><span>Claude Platform</span>
+  </div>
+  <h1 class="title">如何把想法变成 AI Agent：<br>Anthropic 工程师的实践方法</h1>
+  <p class="subtitle">从一个想法到生产环境：5 个阶段、13 个步骤，以及一套可以重复使用的流程。</p>
+  <div class="byline">
+    <span>作者 <b>Abby Sticha</b></span><span class="sep"></span>
+    <span>2026 年 12 月 7 日</span><span class="sep"></span>
+    <span>阅读约 28 分钟</span><span class="sep"></span>
+    <a class="inline" href="https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents" target="_blank" rel="noopener noreferrer">原文</a>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="toc" id="toc">
+    <div class="label">目录</div>
+    <a href="#intro">引言</a>
+    <a href="#p1">阶段 1 · 优先排序</a>
+    <a href="#s01" class="sub">01 优先排序用例</a>
+    <a href="#p2">阶段 2 · 发现与设计</a>
+    <a href="#s02" class="sub">02 发现用例</a>
+    <a href="#s03" class="sub">03 设计 Agent 架构</a>
+    <a href="#s04" class="sub">04 设计 Agent 平台</a>
+    <a href="#s05" class="sub">05 设计验收标准</a>
+    <a href="#p3">阶段 3 · 构建与验证</a>
+    <a href="#s06" class="sub">06 构建原型</a>
+    <a href="#s07" class="sub">07 创建 evals</a>
+    <a href="#s08" class="sub">08 在 evals 上爬坡</a>
+    <a href="#s09" class="sub">09 搭建生产环境</a>
+    <a href="#s10" class="sub">10 Shadow Mode 运行</a>
+    <a href="#p4">阶段 4 · 上线</a>
+    <a href="#s11" class="sub">11 上线签署</a>
+    <a href="#p5">阶段 5 · 持续维护</a>
+    <a href="#s12" class="sub">12 规划推广</a>
+    <a href="#s13" class="sub">13 维护 Agent</a>
+    <a href="#repeat">可重复的流程</a>
+    <a href="#resources">补充资源</a>
+    <a href="#ack">致谢</a>
+  </nav>
+
+  <article>
+    <blockquote id="intro">
+      <em>在<a class="inline" href="https://claude.com/resources/collections/notes-from-the-field">「一线笔记」（Notes from the Field）</a>系列中，Anthropic 的前沿部署工程师（Forward Deployed Engineer，FDE）与技术部署负责人，分享来自真实客户部署中的最佳实践。本文介绍的是我们与客户共同执行的一套流程——把一个 agent 从想法推进到生产环境。我们的目标，是让企业能够用自己内部的技术团队和业务团队来运行这套流程。</em>
+      <span class="src">—— 编者按</span>
+    </blockquote>
+
+    <p class="lede">如今，企业团队可以在一周之内构建出能跑通的 agent 原型。但根据我们的经验，把原型推进到生产要花长得多的时间——在受监管行业尤其如此——而且大部分时间花在 agent 周边的配套工作上，而不是 agent 本身。</p>
+
+    <p>例如，一个工作组通常需要：</p>
+    <ul class="plain">
+      <li>拿到 agent 需要读写的那几个系统的访问权限；</li>
+      <li>领域专家（SME）投入时间，审核输出是否正确；</li>
+      <li>由风险与合规相关方签字确认——一旦出错，后果由他们承担。</li>
+    </ul>
+
+    <p>没有一套清晰的方法论，这条路径看起来相当令人生畏。</p>
+
+    <p>组织里不同的相关方群体，对「agent 到底该做什么」以及「上线前需要什么证据」，往往有不同预期。结果就是工作组反复受挫，问题总在后期才暴露：数据访问出现缺口、验收标准一路漂移、上线前一周才第一次做安全审查。一套可重复的 playbook（打法手册）能让团队提前看见这些步骤，并在向生产推进的过程中保持节奏。</p>
+
+    <p>构建 agent 是一门新学科，很多企业仍在建立这项运营能力。本文的目的，是分享我们 FDE 团队沉淀下来的 playbook，让企业团队从想法到生产都有清晰的路径可走。</p>
+
+    <p>这套方法论包含 <strong>五个阶段、十三个步骤</strong>：</p>
+    <ul class="plain">
+      <li><strong>阶段一，优先排序用例：</strong>判断这项工作是否属于 agent 形态、是否值得做，以及组织是否已经准备好做它。</li>
+      <li><strong>阶段二，发现与设计：</strong>对当前的工作方式做 discovery（发现）。设计 agent 架构、agent 平台和验收标准。</li>
+      <li><strong>阶段三，构建、评估并在生产环境中验证：</strong>构建 agent 原型，创建 evals，并针对 evals 做 hillclimb（爬坡优化）。搭好生产环境，然后在生产环境中以 shadow mode（影子模式）与当前执行这项工作的团队并行运行。</li>
+      <li><strong>阶段四，上线（go live）：</strong>基于证据做出 go/no-go 决策，完成最终的上线签署。</li>
+      <li><strong>阶段五，持续维护（sustain）：</strong>推广 agent，随着信任建立逐步减少人工审核，并指定一位对它持续度量负责的 owner。</li>
+    </ul>
+
+    <figure>
+      <div class="frame"><img src="assets/fig1.gif" alt="构建循环：从想法到上线，以及后续的持续维护"></div>
+      <figcaption><span class="fno">图 1</span><span>构建循环：从想法到上线，再到持续维护。</span></figcaption>
+      <figcaption><span class="fno"></span><span>13 个步骤构成的构建循环，一个用例在其中流转，最终进入「持续维护」；下一个新用例从同一个平台的第 1 步重新开始。</span></figcaption>
+    </figure>
+
+    <div class="phase-line" id="p1">
+      <span class="num">Phase 1</span><h2 class="phase">优先排序</h2><span class="ln"></span>
+    </div>
+
+    <p>在优先排序用例之前，公司需要先定义自己的 AI 战略，以及在 AI 生态中预期占据的位置。成功的 agent 项目始于清晰的雄心，以及公司领导层与转型办公室之间的对齐：你想走多远、走多快，以及你将如何为这类转型做好组织准备。</p>
+
+    <p>你的<strong>雄心（ambition）</strong>决定你优先排序哪些用例，以及这些用例离技术前沿有多近；你的<strong>节奏（pace）</strong>决定你的方法：你可以逐块地改造组织，可以同时在多个地方推进转型，甚至可以创建一个以 AI 原生方式从零构建的组织镜像。</p>
+
+    <p>本文主要关注在雄心和战略确定之后所发生的事。</p>
+
+    <h3 class="step" id="s01"><span class="no">01</span><span>优先排序用例</span></h3>
+
+    <p>与我们合作的大多数企业，手上都有几十到几百个提议中的 agentic 用例。我们 FDE 团队的第一个任务，就是帮助他们把这份 backlog 收窄到「高价值且已具备构建条件」的少数用例上。</p>
+
+    <p>我们让每个用例通过两个检查点。检查点 1 从技术和商业两个视角判断它是否<strong>属于 agent 形态</strong>；检查点 2 判断它是否<strong>已准备好构建</strong>。</p>
+
+    <p>根据这两个答案，我们把用例归入四个桶（bucket）之一——其中只有一个桶会把用例推进到下一阶段，即「发现与设计」（图 2）。</p>
+
+    <figure>
+      <div class="frame"><img src="assets/fig2.png" alt="两个优先排序检查点及四条分流路径"></div>
+      <figcaption><span class="fno">图 2</span><span>两个优先排序检查点，以及四条分流路径。</span></figcaption>
+      <figcaption><span class="fno"></span><span>候选用例先通过「是否为 agent 形态」检查点，再通过「是否就绪」检查点，才会进入 Build（构建）；否则被分流到 Delay（延后）、Redirect（改道）或 Backlog（回到待办池）。</span></figcaption>
+    </figure>
+
+    <h4>检查点：这个用例是 agent 形态的吗？<span class="sm">一个好的 agent 形态用例，既能利用模型的推理能力，又能给业务带来真实影响。</span></h4>
+
+    <h4 style="margin-top:26px">先排除其他方案</h4>
+
+    <p>在界定 agent 范围之前，我们会先问：是否有别的方案能更好地完成这项工作。例如，如果现有 Claude 产品已经覆盖了这项任务，我们会建议从那里开始。</p>
+
+    <p>或者，非 AI 工具可能更合适。ML 模型通常更适合预测；OR solver（运筹求解器）更适合优化；纯代码适合完全确定性的工作流；而单次 API 调用适合一次性的分类或摘要任务。</p>
+
+    <p>真实的流程大多是混合体。例如理赔审查，通常既包含确定性步骤、少量需要判断的决策，也包含大量夹在中间的取数和格式化工作。</p>
+
+    <p>所以我们会<strong>逐步</strong>判断流程。在确定性规则足够的地方，我们建议直接写代码（图 3）。一种常见的失败情形是：为某项工作建了 agent，然后有人把规则写下来，才发现它其实是完全确定性的。</p>
+
+    <p>只有在排除掉更简单的选项之后，我们才进入检查清单。</p>
+
+    <figure>
+      <div class="frame"><img src="assets/fig3.png" alt="确定性工作流与高判断力 agent 的对比"></div>
+      <figcaption><span class="fno">图 3</span><span>确定性工作流与高判断力 agent 的对比。</span></figcaption>
+    </figure>
+
+    <h4>「这该做成 agent 吗？」检查清单</h4>
+    <p>如果对以下清单的回答是「是」，或大部分是「是」，我们建议构建 agent。</p>
+
+    <h4 style="margin-top:26px">技术形态：agent 能否把这件事做好？</h4>
+    <ul class="checks">
+      <li><b>编排（Orchestration）：</b><span>工作是否跨越多个步骤和多个系统，且步骤之间需要推理？</span></li>
+      <li><b>判断（Judgment）：</b><span>每个案例是否需要解读上下文、歧义或政策？还是只需遵循固定规则？</span></li>
+      <li><b>可引导性（Steerability）：</b><span>是否有成文的 SOP、政策或模板可以用来引导 agent？如果没有，是否有人能在几天内写出来？</span></li>
+      <li><b>输出可验证（Verifiable output）：</b><span>输出是否结构化、可检查，例如报告、申报文件、抽取结果或决策备忘录？</span></li>
+      <li><b>可定义性（Definability）：</b><span>能否各用一句话说清触发条件、输入，以及「完成」长什么样？</span></li>
+    </ul>
+
+    <h4>商业形态：我们应该做它吗？</h4>
+    <ul class="checks">
+      <li><b>业务价值（Business value）：</b><span>是否存在业务真正关心的可度量结果，例如成本、周期时间、产能、收入创造或风险降低？</span></li>
+      <li><b>规模与频率（Volume and frequency）：</b><span>规模和频率是否足够高，以至于在计入单案例成本之后，自动化仍能越过 ROI 门槛？</span></li>
+      <li><b>错误容忍度（Error tolerance）：</b><span>该工作流能否容忍 agent 的错误模式和风险特征？如果不能，需要什么样的人工审核与控制？</span></li>
+      <li><b>补偿性控制（Compensating controls）：</b><span>控制是否分层设置（例如人工 maker-checker 流程、对账、证明），使一次漏检不会必然导致 agent 的错误进入最终输出？</span></li>
+      <li><b>耐久性（Durability）：</b><span>一年之后它是否仍然值得拥有，还是新的模型能力可能在短期内让它变得不必要？</span></li>
+    </ul>
+
+    <p>清单的两部分合起来，就能把用例定位到图 4 的网格中。</p>
+
+    <figure>
+      <div class="frame"><img src="assets/fig4.png" alt="用例在技术适配度与商业适配度上的定位网格"></div>
+      <figcaption><span class="fno">图 4</span><span>一个用例如何同时满足 agent 开发的技术标准与商业标准。</span></figcaption>
+      <figcaption><span class="fno"></span><span>技术适配度与商业适配度网格。</span></figcaption>
+    </figure>
+
+    <h4>检查点：这个用例已经准备好构建了吗？</h4>
+
+    <p>一个用例可能既是 agent 形态、又有价值，但仍然没有做好构建准备。这个检查点审视「构建需要什么」，并逐项询问以下条件是否已经就绪，或至少已有确定的日期。只有全部满足，才会分配专门团队：</p>
+
+    <ul class="checks">
+      <li><b>系统与环境：</b><span>源系统和 API 已经点名，凭证和网络路径已确认，并且有与生产一致的测试环境——避免之后卡在 MCP 服务器或生产环境上。</span></li>
+      <li><b>流程知识：</b><span>当前的 SOP、已记录的决策逻辑，以及有经验的人靠直觉处理的那部分边缘案例。</span></li>
+      <li><b>数据访问：</b><span>对实时生产数据的读权限，最好还能做快照。这样团队可以直接用实时系统快照来构建 evals，而不是人工挑选的历史案例，从而更早进入生产 shadow mode。</span></li>
+      <li><b>人员：</b><span>一位有权裁决争议案例的业务 DRI（直接负责人）、一位每周有专门时间做审核的 SME、一位能构建和部署连接器的工程师、一位能解除阻塞的高管 sponsor，以及一支准备好采用新工作方式的团队。即便 agent 很强，如果组织没准备好改变工作方式，影响也会很小。</span></li>
+      <li><b>安全与合规：</b><span>识别出审查路径，并尽早与构建并行启动，而不是等到上线。</span></li>
+    </ul>
+
+    <p>根据我们的经验，构建过程中大部分的进度风险都集中在这张清单上。我们建议从第一天就启动访问申请、环境配置以及安全与架构审查——因为这些通常依赖其他团队，耗时可能比构建本身更长。</p>
+
+    <p>既是 agent 形态、但尚未就绪的用例，会进入 <strong>Delay（延后）</strong>桶（图 2），并附上一份「还需要改变什么」的简短清单。同时通过两个检查点的用例，则会获得专门团队，进入阶段二。</p>
+
+    <div class="phase-line" id="p2">
+      <span class="num">Phase 2</span><h2 class="phase">发现与设计</h2><span class="ln"></span>
+    </div>
+
+    <p>一旦用例通过优先排序，下一阶段就是 discovery（发现）与 design（设计）。这两件事是并行进行的，因为它们互相促进。</p>
+
+    <h3 class="step" id="s02"><span class="no">02</span><span>发现用例</span></h3>
+
+    <p>现实情况是：在大多数企业里，「今天这项工作到底是怎么做的」这类知识从来没有被写下来；即便写下来了，也往往已经过时。它掌握在时间极为紧张的执行者手里，因此 discovery 必须高效地利用他们的时间。</p>
+
+    <p>具备以下条件时，discovery 推进得最快：</p>
+    <ul class="plain">
+      <li>定义良好的 SOP；</li>
+      <li>清晰表达出来的边缘案例；</li>
+      <li>一位能裁决冲突信息的业务 DRI；</li>
+      <li>有专门审核时间的 SME；</li>
+      <li>可供 Claude 分析的 discovery 会议录屏。</li>
+    </ul>
+
+    <p>我们建议把 discovery 组织成一系列与业务 SME 和工程师的深度研讨。在这些研讨中，我们端到端地观察工作流，记录每一步，以及每一步用到的系统和工具。</p>
+
+    <p>我们还建议记录下基线指标（规模、周期时间、错误率，以及团队使用的任何质量指标）——它们将成为这个用例的价值基线。</p>
+
+    <p>这些研讨产出 <strong>Agent Requirement Document（ARD，Agent 需求文档）</strong>，类似产品需求文档（PRD）。它涵盖：</p>
+    <ul class="plain">
+      <li>业务问题与影响</li>
+      <li>当前状态的工作流</li>
+      <li>提议的 agent 范围</li>
+      <li>护栏与人工审核</li>
+      <li>评估与成功标准</li>
+      <li>安全与治理</li>
+      <li>角色、风险与时间线</li>
+    </ul>
+
+    <p>在 discovery 阶段就把这些部分里的风险和依赖揭示出来，可以让每一项都有归属的 owner，并有时间在构建期间并行解决。同样这些问题如果在上线前一周才被发现，就会变成那种典型的、不受欢迎的「意外」，通常直接把时间线往后推。</p>
+
+    <div class="protip">
+      <span class="k">Pro tip</span><br>
+      我们建议在 discovery 第一天就开始写 ARD——早于大多数章节能被填写的时候。草稿里那些空白，会决定每一次深度研讨的议程，这比开放式访谈更能用好专家的一小时。草稿本身也是早期信号：范围过窄则无法规模化，范围过宽则技术上不可行。到 discovery 结束时，ARD 就是 agent 设计所依据的那份工作文档。
+    </div>
+
+    <h3 class="step" id="s03"><span class="no">03</span><span>设计 Agent 架构</span></h3>
+
+    <p>agent 架构的设计，从 discovery 捕获的当前状态流程开始。</p>
+
+    <p>在设计 agent 之前，我们建议先<strong>重新构想流程</strong>：有了 agent 之后，端到端的工作流应该长什么样？有些步骤会消失，有些步骤会新增，流程本身也可能改变。</p>
+
+    <p>提前想清楚新流程如何与依赖它的周边工作流衔接，会很有帮助。由此得到的目标状态应当列出：agent 承担哪些步骤、哪些仍由人完成、这些人会有什么不同、人工审核发生在哪里，以及 agent 处理不了的案例会怎样。</p>
+
+    <div class="protip">
+      <span class="k">Pro tip</span><br>
+      用与当前状态相同的细节颗粒度来写目标状态，这样 SME 可以把两者并排对照，确认「今天做的事」没有一件被漏掉。
+    </div>
+
+    <p>然后为这条工作流设计 agent 架构：触发条件、工具、决策点、升级路径，以及工作如何拆分到 sub-agents 和工具上。<a class="inline" href="https://www.anthropic.com/engineering/building-effective-agents">《Building effective agents》</a>列出了我们优先采用的组合模式。</p>
+
+    <h3 class="step" id="s04"><span class="no">04</span><span>设计 Agent 平台</span></h3>
+
+    <p>接下来设计 agent 平台：把 agent 连接到公司系统的 MCP 服务器、agent 运行的 runtime，以及围绕它们的支撑基础设施。</p>
+
+    <p>在第一次构建时，我们通常会把平台组件和用例一起设计——因为脱离具体用例去抽象设计平台，很难做对。此后平台应当延续下去，让同一个业务单元里的每个新 agent 都基于它构建，而不是重新设计一遍。</p>
+
+    <div class="protip">
+      <span class="k">Pro tip</span><br>
+      设计一个中心化的 agent 平台——例如共享的 agent runtime 和 MCP gateway——可以显著减少 agent 构建团队在这一步上花的时间。根据我们的经验，每个企业或业务单元一个平台效果不错；每个用例一个新平台则很糟糕。
+    </div>
+
+    <p><strong>MCP 服务器。</strong>我们要决定架构中的每个工具如何连接到公司系统，实际上就是<a class="inline" href="https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp">设计 MCP 服务器</a>。列出每一步需要的读取和写入，把它们分组到服务器里（通常每个源系统一个），并围绕 agent 的任务来设计工具，而不是一一镜像每个 API endpoint。<a class="inline" href="https://www.anthropic.com/engineering/writing-tools-for-agents">《Writing effective tools for agents》</a>对工具设计有更深入的讨论。</p>
+
+    <p><strong>Agent runtime。</strong>agent runtime 是 agent 运行、以及其工具执行所在的沙盒环境，它的设计必须考虑隔离、凭证处理和网络访问。<a class="inline" href="https://code.claude.com/docs/en/agent-sdk/secure-deployment">《Securely deploying AI agents》</a>对沙盒方案有更深入的说明。</p>
+
+    <p><strong>支撑基础设施。</strong>除 runtime 之外，平台还必须覆盖容器生命周期管理、会话状态存储和可观测性。尽早投入时间搭好这些组件，能减少之后在生产环境设置上花的时间。</p>
+
+    <p>runtime 和基础设施可以由 Anthropic 托管（见公测中的 <a class="inline" href="https://www.anthropic.com/engineering/managed-agents">Claude Managed Agents</a>），也可以由第三方提供商提供，或者部署在你自己的基础设施中（见 <a class="inline" href="https://platform.claude.com/docs/en/managed-agents/self-hosted">Self-hosted Claude Managed Agents</a>，它保留托管 harness，同时让 agent 在本地运行）。</p>
+
+    <p>根据我们的经验，团队做这类决定时依据的通常是现有约束——数据可以去哪里、平台团队已经在运营什么、交接之后谁维护 agent——而不是 agent 本身。他们还会权衡自己想管理、且有能力管理多少基础设施。</p>
+
+    <h3 class="step" id="s05"><span class="no">05</span><span>设计验收标准</span></h3>
+
+    <p>这是审批者判断 agent 的一切依据。它包含定义 agent 价值、风险和功能的最关键组件。标准涵盖：</p>
+
+    <ul class="checks">
+      <li><b>准确率目标：</b><span>如何度量，包括抽样覆盖和回归测试的方法。</span></li>
+      <li><b>关键错误：</b><span>与风险与合规团队商定的一份简短错误清单——agent 绝不能犯，或必须始终被捕获。对风险类型分级，使团队可以按风险层级设定准确率目标。</span></li>
+      <li><b>人在回路检查点：</b><span>针对高风险或不可逆操作的护栏。</span></li>
+      <li><b>权限：</b><span>agent 可以读哪些系统和数据、可以写哪些，以及哪些操作仅限人工。</span></li>
+      <li><b>交互：</b><span>agent 如何被触发、用户在哪里看到它的输出、如何升级或覆盖它。</span></li>
+      <li><b>业务指标：</b><span>领先指标与滞后指标，以及每一项如何建立基线。</span></li>
+    </ul>
+
+    <p>我们建议在构建开始之前，与将要签字确认的团队以书面形式把这些标准约定下来。把具体的质量目标当作起点，在真实数据上跑过真实实验之后再调整——因为在此之前，往往很难知道什么是可达成的。然后，在生产测试之前<strong>锁定目标</strong>：因为不断移动的验收标准，是上线延迟的常见原因（图 5）。约定的标准是上线的门槛，而不是上限——团队可以在 agent 上线后继续改进它。</p>
+
+    <figure>
+      <div class="frame"><img src="assets/fig5.gif" alt="结果出来之后再定标尺 vs 设计阶段就约定标尺"></div>
+      <figcaption><span class="fno">图 5</span><span>「看到结果之后再定标尺」与「在设计阶段就约定标尺」的对比。</span></figcaption>
+      <figcaption><span class="fno"></span><span>事后设定的标尺会不断移动；设计阶段约定的标尺，则让上线变成一个 go/no-go 决策。</span></figcaption>
+    </figure>
+
+    <div class="phase-line" id="p3">
+      <span class="num">Phase 3</span><h2 class="phase">构建、评估，并在生产环境中验证</h2><span class="ln"></span>
+    </div>
+
+    <p>构建 agent 的团队通常按五个步骤推进：</p>
+    <ul class="plain">
+      <li>构建 agent 原型；</li>
+      <li>创建 evals，用来定义什么算「好」；</li>
+      <li>针对这些 evals 对 agent 做 hillclimb；</li>
+      <li>搭建生产环境；</li>
+      <li>在生产 shadow mode 中，与当前执行这项工作的团队并行运行 agent。</li>
+    </ul>
+
+    <p>在实践中这些步骤会互相重叠——我们在整个生产 shadow mode 期间持续添加 evals 并<a class="inline" href="https://claude.dev/blog/automating-eval-design-and-hillclimbing/">持续 hillclimb</a>——但按这个顺序开始是有帮助的。</p>
+
+    <h3 class="step" id="s06"><span class="no">06</span><span>构建 Agent 原型</span></h3>
+
+    <p>这一步我们构建 day zero 原型，以 SOP 和 ARD 作为第一版 agent 规格的基础。原型汇集 agent 的核心构件：system prompt、<a class="inline" href="https://claude.com/resources/articles/building-agents-with-skills-equipping-agents-for-specialized-work">用来捕捉「工作如何完成」的 skills</a>、用于访问公司系统的工具，以及它所依据的知识。这些也正是团队在 hillclimbing 期间会不断打磨的同一批部件。</p>
+
+    <div class="protip">
+      <span class="k">Pro tip</span><br>
+      SME 对原型的反馈，比对书面规格的反馈快得多；sponsor 也能更早看到进展。
+    </div>
+
+    <p>一旦 SME 对 demo 有了反应，我们就在选定的 runtime 上构建第一个可工作的 agent 版本。</p>
+
+    <h3 class="step" id="s07"><span class="no">07</span><span>创建 evals</span></h3>
+
+    <p>我们用一个 golden dataset（黄金数据集）来衡量 agent：一组真实案例，包含 agent 看到的输入，以及它应该产生的输出。</p>
+
+    <p>eval 数据越接近生产越好。agent 是通过从它实际要做的工作中学习来变强的；它基于与生产不同的数据构建得越久，性能次优的状态就持续得越久。最好的起点，是对 agent 要读取的每个生产系统、在一个时间段内的所有案例做快照——而不是让 SME 手工挑选并导出历史案例。</p>
+
+    <div class="protip">
+      <span class="k">Pro tip</span><br>
+      用 agent 将要使用的生产系统快照来构建 evals，并通过与其生产等价物一致的 mock MCP 服务器来提供数据。当 eval 数据和 mocks 都忠实于生产形态时，agent 被提升到生产并上线时的意外会少得多。
+    </div>
+
+    <p>使用生产数据有两个好处。第一，去掉中间步骤：团队不必先在历史离线数据上 hillclimb，然后在遇到实时数据时重做一遍 agent。第二，把「搭建生产环境」这件工作前移到构建之前，而不是之后。</p>
+
+    <p>这种方式也避免了让 SME 手工构造测试用例，而是把他们的带宽用在更有价值的地方：审核 agent 输出、标出它出错的地方，并用纯文本写下它本应怎么做。</p>
+
+    <p>我们通常建议构建一个简单的审核 UI，让 SME 不用碰代码就能完成这些工作。它背后是一个评估 harness（评测框架）：一条命令把每个测试用例跑过 agent、对结果评分并报告分数，使每一轮反馈都能与上一轮比较。</p>
+
+    <p>agent 会把这些反馈转成对 prompt 或 skill 的修改建议，交给工程师审核；每一次纠正，都会成为一个新的 eval 用例。</p>
+
+    <p>如果早期拿不到实时数据的读权限，团队可以从历史案例开始，由 SME 标注每个结果背后的推理。这能让构建先动起来，但通常会在生产 shadow mode 中产生更多工作——因为历史记录偏向常见路径，很少包含推理过程。</p>
+
+    <p>合成数据听起来也是个不错的变通办法，但我们建议不要在第一版原型之后就依赖它，因为用它很难达到好的 eval 质量。更好的选择是经过清洗和脱敏的历史数据——同时保留 agent 实际会面对的那种结构和杂乱。</p>
+
+    <p>无论 evals 用哪种来源创建，有几条规则都适用：</p>
+
+    <ul class="checks">
+      <li><b>按 agent 看到的方式冻结输入。</b><span>不预先清洗、不挑选：如果生产数据是脏的，eval 数据也应该是脏的。</span></li>
+      <li><b>匹配生产比例。</b><span>覆盖常见路径、边缘案例和已知的困难变体，比例大致与团队今天看到的混合比例一致。</span></li>
+      <li><b>保留理由，而不仅是标签。</b><span>只有 pass/fail 而没有推理，只能告诉 agent 它错了，却提供不了修复问题所需要的上下文。</span></li>
+      <li><b>版本化并锁定集合。</b><span>针对冻结版本 hillclimb，把新案例加到下一个版本。有时某个案例本身就是错的，需要删除或更正——集合较小时尤其如此。遇到这种情况，在比较两次 agent 运行之前先把它考虑进去，确保分数变化反映的是 agent 性能变化，而不是 eval 集的变化。</span></li>
+      <li><b>保留 held-out 集。</b><span>反复修改 prompt 和 skill，有可能让 agent 调到 eval 集上而不是调到任务上。保留一组不用于 hillclimbing 的案例，在每次发布前对照检查。</span></li>
+      <li><b>就敏感数据处理达成一致。</b><span>在任何敏感数据移动之前，先确定处理方式。</span></li>
+    </ul>
+
+    <p>接下来，我们建议把阶段二定下的验收标准转化为 graders（评分器）。它可以是可以匹配答案的代码检查，也可以是对判断性决策做模型评分——按 SME 起草的评分标准打分，并由 SME 抽检。</p>
+
+    <p>我们通常按「错误的代价」给 graders 加权。在大多数受监管的工作流里，漏掉的错误远比误报重要。<a class="inline" href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">《Demystifying evals for AI agents》</a>是我们参考的依据。</p>
+
+    <h3 class="step" id="s08"><span class="no">08</span><span>在 evals 上 hillclimb</span></h3>
+
+    <p>我们把 <strong>hillclimbing</strong> 定义为：迭代优化 agent 的指令，以在基准上提升任务表现，直到满足验收标准的过程。团队通常借助基于 Claude Code 的工作流来审查 agent 运行、识别失败模式并提出改进。一个典型的 hillclimbing 迭代是这样的：</p>
+
+    <ul class="num">
+      <li><strong>跑全量集合。</strong>运行每个案例，最好每个案例跑多次试验。</li>
+      <li><strong>阅读 traces。</strong>让 SME 查看输出和完整转录（工具调用、推理和中间结果），找出 agent 做对的和做错的步骤。</li>
+      <li><strong>聚类失败。</strong>团队用 Claude Code 解析大量 agent 轨迹和 SME 反馈。这有助于定位根因、报告失败模式的簇——例如在验证输出之前就停下来，或者选错了工具。我们通常先修最常见的模式，而不是最近的案例。先聚类再修补，才能让 agent 调到端到端的工作流上，而不是调到个别案例上。</li>
+      <li><strong>修补原语（primitives）。</strong>修改 system prompt、工具或 skills 来关掉这个失败模式，然后重跑全量集合，确认它改进了、并且没有引入其他回归。</li>
+    </ul>
+
+    <p>我们也常常同时修正 ground truth 和 agent。例如，某位理赔审查员可能把某个案例标为「approve」，而实际上 agent 拒绝了它才是对的——因为政策在上个季度更新过。</p>
+
+    <p>我们还建议发布版本化的版本，以便清晰记录哪个版本产生了哪个结果；并持续这个循环，直到 agent 在 golden dataset 上满足验收标准。</p>
+
+    <p>在开始之前，团队可以先设定 hillclimbing 的预算和停止规则——因为每轮都要跑所有案例和 graders，而长 agent 运行的成本会迅速累积。团队可以在 hillclimb 循环之外，用较小的子集做快速检查，把全量运行留给真正值得确认的改动。</p>
+
+    <figure>
+      <div class="frame"><img src="assets/fig6.gif" alt="hillclimb 循环与版本化发布逐步逼近验收线"></div>
+      <figcaption><span class="fno">图 6</span><span>hillclimb 循环，以及版本化发布如何一步步升向验收线。图中数字仅为示意。</span></figcaption>
+      <figcaption><span class="fno"></span><span>左侧是四步的 hillclimb 循环，右侧是版本化发布逐步向验收线上升。</span></figcaption>
+    </figure>
+
+    <h3 class="step" id="s09"><span class="no">09</span><span>搭建生产环境</span></h3>
+
+    <p>一旦 agent 在 golden dataset 上越过了标尺，我们就把整套 stack 提升到生产环境。内部构建团队需要：</p>
+    <ul class="plain">
+      <li>把 MCP 服务器、容器和 agent runtime 从测试环境部署到生产环境；</li>
+      <li>用生产凭证把每个工具重新指向生产记录系统；</li>
+      <li>把 agent 与它读取和写回的周边系统集成——例如案例管理、工单或文档存储；</li>
+      <li>实现启动 agent 的触发工作流，例如计划任务、上游系统事件或用户请求；</li>
+      <li>部署 agent UI，让用户和审核者能看到输出并据此行动；</li>
+      <li>实现验收标准中约定的 agent 身份、访问控制和权限。</li>
+    </ul>
+
+    <p>环境搭好之后，我们建议跑一次生产 smoke test（冒烟测试），确认 agent 能到达每一个工具，并完整处理一个案例。</p>
+
+    <h3 class="step" id="s10"><span class="no">10</span><span>在生产 shadow mode 中运行</span></h3>
+
+    <p>生产 stack 到位之后，我们就在实时案例上并行运行 agent 与当前流程，但不根据它的输出采取行动。SME 用同一套评分标准，同时评估 agent 和当前流程。</p>
+
+    <p>这个过程中发现的任何 agent 错误，都会加入 golden dataset，团队继续 hillclimb。Shadow mode 还会在上线前建立对 agent 的信心、度量成本与延迟，并暴露出测试环境中永远不会出现的集成问题。</p>
+
+    <div class="protip">
+      <span class="k">Pro tip</span><br>
+      尽早让 agent 进入生产 shadow mode。Hillclimbing 可以在这里继续进行，从而减少甚至取消「在快照上 hillclimb」的需要。团队可以在 agent 处理真实工作的同时，持续把实时案例快照进静态 eval 集。
+    </div>
+
+    <div class="phase-line" id="p4">
+      <span class="num">Phase 4</span><h2 class="phase">上线</h2><span class="ln"></span>
+    </div>
+
+    <h3 class="step" id="s11"><span class="no">11</span><span>最终确定上线签署</span></h3>
+
+    <p>到这个时候，上线决策应当几乎是水到渠成的：相关方团队已经在阶段二同意了标准，阶段三已经收集到了对照这些标准的证据。</p>
+
+    <p>团队记录下带证据的 go/no-go 决策，并最终完成业务 sponsor 以及任何必需治理相关方的签署。</p>
+
+    <p>这个阶段仍然有两种常见的失败模式：</p>
+    <ul class="plain">
+      <li><strong>没有单一的决策 owner。</strong>多个相关方各持一部分决策权，导致 go/no-go 卡住，没有人能拍板。</li>
+      <li><strong>运营未就绪。</strong>还没有明确 owner、没有回滚触发条件、没有受过培训的团队。在受监管环境中，治理文档可能还没有反映新流程。</li>
+    </ul>
+
+    <p>而这正是「尽早与正确的相关方约定验收标准」的回报所在：审批者确认的，就是他们自己设定的标尺，以及他们所要的证据。</p>
+
+    <div class="phase-line" id="p5">
+      <span class="num">Phase 5</span><h2 class="phase">持续维护</h2><span class="ln"></span>
+    </div>
+
+    <p>agent 签署之后，最后一个阶段是把它推广出去并保持运行。与阶段一到四不同，这个阶段要到 agent 退役才结束。</p>
+
+    <h3 class="step" id="s12"><span class="no">12</span><span>规划推广</span></h3>
+
+    <p>团队需要决定：是一次性全量推广，还是先针对某些案例类型推广，或者通过限时试点推广。分阶段推广时，团队从 agent 在生产 shadow mode 中表现最好的那类案例开始，然后扩大范围。</p>
+
+    <p>人工审核也按同样的方式递减。大多数受监管工作中的 agent，上线时都会有人审核部分或全部输出；并与业务和风险团队约定证据，以便逐步转向只审核较小的样本。</p>
+
+    <p>我们还建议在上线前规划好切换（cutover），包括处理进行中的案例，并定义足够具体的回滚触发条件，使值班人员无需开会就能行动。</p>
+
+    <p>团队还要培训将与 agent 协作的人。他们需要知道 agent 做什么、不做什么、如何升级、如何覆盖它。并且要明白：覆盖它是预期行为，而不是出了错的信号。</p>
+
+    <p>仅靠培训不够，所以还要规划变革管理。解释 agent「如何工作」，往往并不能改变人们「如何工作」。对每一组用户，要解释他们为什么应该用它：什么对他们变容易了、他们的一天有什么变化、什么仍然由他们负责。</p>
+
+    <h3 class="step" id="s13"><span class="no">13</span><span>维护 Agent</span></h3>
+
+    <p>我们建议在上线前就指定 agent 的 owner，通常是该用例的技术负责人和 SME 负责人。owner 负责保持 runbook、eval suite、prompt 和回滚流程处于最新状态。这让原始构建团队之外的人也能运行和修改 agent。</p>
+
+    <p>我们还帮助 owner 把 agent 纳入公司现有的发布流程，使 prompt、工具或模型的变更，能像其他生产系统一样经过审查、在 eval suite 上测试并分阶段推出。在某些情况下，我们会提前审查这些发布流程和治理框架，并提出修改建议，以适配 agent 的构建方式。</p>
+
+    <p>Agent 上线之后，owner 负责两件关键的事：</p>
+    <ul class="plain">
+      <li><strong>度量 agent。</strong>对实时输出做抽样 QA，对每一次变更（包括模型升级）做回归 evals，并对漂移和单案例成本设置告警。当审核者发现 agent 出错的案例时，把它加入 golden dataset，让下一次变更加以测试。有了 eval suite，团队就可以把模型升级当作一次常规变更，而不是一个项目。</li>
+      <li><strong>保持 agent 与 SOP 同步。</strong>当流程变化时，同时更新 agent 的指令，以免 agent 同时依据新旧两套指导工作。反过来也成立：SME 在构建期间做出的每一个决策，都要回到 SOP 里，使企业最终为员工和 agent 都得到一份更清晰、更精确的流程。</li>
+    </ul>
+
+    <h3 class="step" id="repeat"><span class="no">—</span><span>可重复的流程，与 agent 本身同样重要</span></h3>
+
+    <p>生产环境里的 agent 只是产出之一。其他产出还包括：</p>
+    <ul class="checks">
+      <li><b>用例优先排序检查点</b><span></span></li>
+      <li><b>MCP 服务器</b><span></span></li>
+      <li><b>Agent runtime</b><span></span></li>
+      <li><b>Eval suite</b><span></span></li>
+      <li><b>验收标准框架</b><span></span></li>
+      <li><b>Runbook</b><span></span></li>
+      <li><b>一支完整走过一次循环、并对 agent 构建方法论有更深理解的团队</b><span></span></li>
+    </ul>
+
+    <p>经常有人问：这需要多长时间。根据我们的经验，构建本身很少是最长的环节。<strong>环境搭建、系统访问、专家可用性、范围定义和签署确认</strong>才是。</p>
+
+    <p>而缩短这个最长环节的办法是：在启动前就检查技术就绪度，指定 SME 并真正为他们分配时间，以及提前与审批者约定验收标准。</p>
+
+    <div class="endnote" id="resources">
+      <h3>补充资源</h3>
+      <ul class="reslist">
+        <li><a href="https://www.anthropic.com/research/building-effective-agents">Building effective agents</a><span class="d"> —— 工作流 vs agent，以及两者之间的模式。</span></li>
+        <li><a href="https://www.anthropic.com/engineering/managed-agents">Scaling Managed Agents: Decoupling the brain from the hands</a></li>
+        <li><a href="https://platform.claude.com/docs/en/managed-agents/self-hosted">Self-hosted Claude Managed Agents</a><span class="d"> —— 如何在自有基础设施上运行 Claude Managed Agents。</span></li>
+        <li><a href="https://docs.claude.com/en/docs/agent-sdk/overview">Claude Agent SDK overview</a></li>
+        <li><a href="https://code.claude.com/docs/en/agent-sdk/secure-deployment">Securely deploying AI agents</a><span class="d"> —— 如何为 agent 做沙盒、管理凭证、控制网络访问。</span></li>
+        <li><a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Writing effective tools for agents</a><span class="d"> —— 如何设计 agent 能良好使用的工具。</span></li>
+        <li><a href="https://docs.anthropic.com/en/docs/test-and-evaluate/define-success">Define success criteria and build evaluations</a><span class="d"> —— 如何把验收标准转化为可度量的 evals。</span></li>
+        <li><a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Demystifying evals for AI agents</a></li>
+      </ul>
+    </div>
+
+    <footer class="credit" id="ack">
+      <div class="t">致谢</div>
+      本文由 Abby Sticha 撰写，Giorgio Demarchi、Alex Paris、Garvan Doyle、Joe Sweeny、Alena Fedorenko 以及 Anthropic FDE 团队其他成员亦有贡献。
+      <div class="aside-note">本文为中文译文，原文发表于 claude.com：<a class="inline" href="https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents" target="_blank" rel="noopener noreferrer">《How Anthropic's engineers turn ideas into AI agents》</a>，2026 年 12 月 7 日。文中产品与专有名词（agent、evals、hillclimb、shadow mode、MCP、DRI、SME、ARD 等）保留英文原词，便于与内部文档对齐。</div>
+    </footer>
+  </article>
+</div>
+
+<script>
+  // 阅读进度
+  var bar = document.getElementById('bar');
+  function onScroll(){
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    bar.style.width = (h > 0 ? (window.scrollY / h) * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  // 目录高亮
+  var links = Array.prototype.slice.call(document.querySelectorAll('#toc a'));
+  var targets = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  function highlight(){
+    var y = window.scrollY + 120, idx = 0;
+    for (var i = 0; i < targets.length; i++){
+      if (targets[i] && targets[i].getBoundingClientRect().top + window.scrollY <= y) idx = i;
+    }
+    links.forEach(function(a,i){ a.classList.toggle('on', i === idx); });
+  }
+  window.addEventListener('scroll', highlight, {passive:true});
+  highlight();
+</script>
+</body>
+</html>
