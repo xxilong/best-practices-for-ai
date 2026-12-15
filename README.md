@@ -10,6 +10,7 @@
 | [multi-agent-practices.html](multi-agent-practices.html) | 多 Agent 协作 | 单文件 HTML，可离线打开 | Skill、子 Agent、Workflow、Project 四种机制怎么选、怎么配合，附典型场景与速查表（基于 Cursor） |
 | [task-prompt-best-practices.md](task-prompt-best-practices.md) | 任务提示词 | Markdown | 提示词五要素、写法对比、用 agent 补全与纠错、检查清单 |
 | [wsl-dev-best-practices.md](wsl-dev-best-practices.md) | WSL 开发 | Markdown | WSL 打开方式、Cursor IDE / Agents Window 协作、Docker / SSH，以及 WSL 下 Dev Containers 推荐路径 |
+| [ai-coding-subscription-best-practices.md](ai-coding-subscription-best-practices.md) | AI 编程订阅与选型 | Markdown | 预算约 $20/月内的订阅平台、API 网关、IDE/CLI 与多角色 Agent 选型，以及中国大陆直连的混合方案 |
 
 ## 如何查看
 
@@ -32,7 +33,8 @@ best-practices-for-ai/
 ├── how-to-turn-ideas-into-ai-agents.html  # 如何把想法变成 AI Agent（译文）
 ├── multi-agent-practices.html      # 多 Agent 协作
 ├── task-prompt-best-practices.md   # 任务提示词
-└── wsl-dev-best-practices.md       # WSL 开发（含 Dev Containers）
+├── wsl-dev-best-practices.md       # WSL 开发（含 Dev Containers）
+└── ai-coding-subscription-best-practices.md  # AI 编程订阅与选型
 ```
 
 后续新增的记录按主题放在仓库根目录或单独的子目录中，并在「当前内容」表格与 `index.html` 里补充索引。
